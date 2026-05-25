@@ -31,7 +31,8 @@ typedef NS_ENUM(EnumBackingType, BufferIndex)
 typedef NS_ENUM(EnumBackingType, VertexAttribute)
 {
     VertexAttributePosition  = 0,
-    VertexAttributeTexcoord  = 1,
+    VertexAttributeNormal    = 1,
+    VertexAttributeTexcoord  = 2,
 };
 
 typedef NS_ENUM(EnumBackingType, TextureIndex)
@@ -43,6 +44,8 @@ typedef struct
 {
     matrix_float4x4 projectionMatrix;
     matrix_float4x4 modelViewMatrix;
+    matrix_float4x4 modelMatrix;
+    matrix_float3x3 normalMatrix;
 } Uniforms;
 
 #endif /* ShaderTypes_h */

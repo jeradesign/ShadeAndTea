@@ -102,15 +102,21 @@ class Renderer: NSObject, MTKViewDelegate {
         //   pipeline and how we'll layout our Model IO vertices
         
         let vertexDescriptor = MTLVertexDescriptor()
-        vertexDescriptor.attributes[0].format = .float3
-        vertexDescriptor.attributes[0].offset = 0
-        vertexDescriptor.attributes[0].bufferIndex = 0
+        vertexDescriptor.attributes[VertexAttribute.position.rawValue].format = .float3
+        vertexDescriptor.attributes[VertexAttribute.position.rawValue].offset = 0
+        vertexDescriptor.attributes[VertexAttribute.position.rawValue].bufferIndex = 0
 
-        vertexDescriptor.attributes[1].format = .float3
-        vertexDescriptor.attributes[1].offset = MemoryLayout<SIMD3<Float>>.stride
-        vertexDescriptor.attributes[1].bufferIndex = 0
+        vertexDescriptor.attributes[VertexAttribute.normal.rawValue].format = .float3
+        vertexDescriptor.attributes[VertexAttribute.normal.rawValue].offset = MemoryLayout<SIMD3<Float>>.stride
+        vertexDescriptor.attributes[VertexAttribute.normal.rawValue].bufferIndex = 0
 
         vertexDescriptor.layouts[0].stride = MemoryLayout<SIMD3<Float>>.stride * 2
+
+        vertexDescriptor.attributes[VertexAttribute.texcoord.rawValue].format = .float2
+        vertexDescriptor.attributes[VertexAttribute.texcoord.rawValue].offset = 0
+        vertexDescriptor.attributes[VertexAttribute.texcoord.rawValue].bufferIndex = 1
+
+        vertexDescriptor.layouts[1].stride = MemoryLayout<SIMD2<Float>>.stride
 
         return vertexDescriptor
     }
@@ -148,8 +154,9 @@ class Renderer: NSObject, MTKViewDelegate {
         let url = Bundle.main.url(forResource: "utah_teapot", withExtension: "obj")!
 
         let meshDescriptor = MTKModelIOVertexDescriptorFromMetal(vertexDescriptor)
-        (meshDescriptor.attributes[0] as! MDLVertexAttribute).name = MDLVertexAttributePosition
-        (meshDescriptor.attributes[1] as! MDLVertexAttribute).name = MDLVertexAttributeNormal
+        (meshDescriptor.attributes[VertexAttribute.position.rawValue] as! MDLVertexAttribute).name = MDLVertexAttributePosition
+        (meshDescriptor.attributes[VertexAttribute.normal.rawValue] as! MDLVertexAttribute).name = MDLVertexAttributeNormal
+        (meshDescriptor.attributes[VertexAttribute.texcoord.rawValue] as! MDLVertexAttribute).name = MDLVertexAttributeTextureCoordinate
         let asset = MDLAsset(url: url, vertexDescriptor: meshDescriptor, bufferAllocator: allocator)
         let mdlMesh = asset.childObjects(of: MDLMesh.self).first as! MDLMesh
         let mesh = try! MTKMesh(mesh: mdlMesh, device: device)
@@ -162,9 +169,10 @@ class Renderer: NSObject, MTKViewDelegate {
         
         let textureLoader = MTKTextureLoader(device: device)
         
-        let textureLoaderOptions = [
+        let textureLoaderOptions: [MTKTextureLoader.Option: Any] = [
             MTKTextureLoader.Option.textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
-            MTKTextureLoader.Option.textureStorageMode: NSNumber(value: MTLStorageMode.`private`.rawValue)
+            MTKTextureLoader.Option.textureStorageMode: NSNumber(value: MTLStorageMode.`private`.rawValue),
+            MTKTextureLoader.Option.origin: MTKTextureLoader.Origin.topLeft
         ]
         
         return try textureLoader.newTexture(name: textureName,
@@ -194,6 +202,12 @@ class Renderer: NSObject, MTKViewDelegate {
         let viewMatrix = matrix4x4_translation(0.0, 0.0, -8.0)
         uniforms[0].modelViewMatrix = simd_mul(viewMatrix, modelMatrix)
         rotation += 0.01
+
+        uniforms[0].modelMatrix = modelMatrix
+
+        uniforms[0].normalMatrix = float3x3(rows: [SIMD3<Float>(modelMatrix[0, 0], modelMatrix[1, 0], modelMatrix[2, 0]),
+                                                   SIMD3<Float>(modelMatrix[0, 1], modelMatrix[1, 1], modelMatrix[2, 1]),
+                                                   SIMD3<Float>(modelMatrix[0, 2], modelMatrix[1, 2], modelMatrix[2, 2])])
     }
     
     func draw(in view: MTKView) {
