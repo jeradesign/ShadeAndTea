@@ -61,3 +61,20 @@ fragment float4 fragmentShader(ColorInOut in [[stage_in]],
 
     return float4(colorSample.rgb * diffuseIntensity, colorSample.a);
 }
+
+vertex ColorInOut shadowVertexShader(Vertex in [[stage_in]],
+                               constant Uniforms & uniforms [[ buffer(BufferIndexUniforms) ]])
+{
+    ColorInOut out;
+
+    float4 position = float4(in.position, 1.0);
+    out.position = uniforms.projectionMatrix * uniforms.modelViewMatrix * position;
+    float4 worldPosition = uniforms.modelMatrix * position;
+    out.worldPosition = worldPosition.xyz / worldPosition.w;
+    out.worldNormal = uniforms.normalMatrix * in.normal;
+
+    out.texCoord = in.texCoord;
+
+    return out;
+}
+

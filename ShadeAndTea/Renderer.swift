@@ -26,6 +26,7 @@ class Renderer: NSObject, MTKViewDelegate {
     let commandQueue: MTLCommandQueue
     var dynamicUniformBuffer: MTLBuffer
     var pipelineState: MTLRenderPipelineState
+    var shadowPipelineState: MTLRenderPipelineState
     var depthState: MTLDepthStencilState
     var colorMap: MTLTexture
     
@@ -63,9 +64,16 @@ class Renderer: NSObject, MTKViewDelegate {
         metalKitView.sampleCount = 1
         
         let mtlVertexDescriptor = Renderer.buildMetalVertexDescriptor()
-        
+
+        let library = device.makeDefaultLibrary()!
+
         do {
+            shadowPipelineState = try Renderer.buildShadowRenderPipelineWithDevice(device: device,
+                                                                       library: library,
+                                                                       metalKitView: metalKitView,
+                                                                       mtlVertexDescriptor: mtlVertexDescriptor)
             pipelineState = try Renderer.buildRenderPipelineWithDevice(device: device,
+                                                                       library: library,
                                                                        metalKitView: metalKitView,
                                                                        mtlVertexDescriptor: mtlVertexDescriptor)
         } catch {
@@ -120,17 +128,30 @@ class Renderer: NSObject, MTKViewDelegate {
 
         return vertexDescriptor
     }
-    
+
+    @MainActor
+    class func buildShadowRenderPipelineWithDevice(device: MTLDevice,
+                                                   library: MTLLibrary,
+                                                   metalKitView: MTKView,
+                                                   mtlVertexDescriptor: MTLVertexDescriptor) throws -> MTLRenderPipelineState {
+        let vertexfunction = library.makeFunction(name: "shadowVertexShader")
+        let pipelineDescriptor = MTLRenderPipelineDescriptor()
+        pipelineDescriptor.vertexFunction = vertexfunction
+        pipelineDescriptor.colorAttachments[0].pixelFormat = .invalid
+        pipelineDescriptor.depthAttachmentPixelFormat = .depth32Float
+        pipelineDescriptor.vertexDescriptor = mtlVertexDescriptor
+        return try device.makeRenderPipelineState(descriptor: pipelineDescriptor)
+    }
+
     @MainActor
     class func buildRenderPipelineWithDevice(device: MTLDevice,
+                                             library: MTLLibrary,
                                              metalKitView: MTKView,
                                              mtlVertexDescriptor: MTLVertexDescriptor) throws -> MTLRenderPipelineState {
         /// Build a render state pipeline object
-        
-        let library = device.makeDefaultLibrary()
-        
-        let vertexFunction = library?.makeFunction(name: "vertexShader")
-        let fragmentFunction = library?.makeFunction(name: "fragmentShader")
+
+        let vertexFunction = library.makeFunction(name: "vertexShader")
+        let fragmentFunction = library.makeFunction(name: "fragmentShader")
         
         let pipelineDescriptor = MTLRenderPipelineDescriptor()
         pipelineDescriptor.label = "RenderPipeline"
